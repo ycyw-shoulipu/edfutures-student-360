@@ -4,6 +4,7 @@
  * (TypeScript port of _python/sources.py — keep behavior in sync.)
  */
 import Database from "better-sqlite3";
+import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
@@ -24,13 +25,33 @@ export const SYSTEMS: Record<string, { color: string; label: string }> = {
 
 const DOMAIN_RE = /@([a-z0-9.-]+\.(?:com|cn|demo|ycyw))/i;
 
+/**
+ * 邮箱别名表（data/email_aliases.json）：同一个人在各系统用了不同邮箱时，
+ * 把旧/错邮箱归并到集团档案里的规范邮箱。惰性加载一次，单向一跳。
+ */
+let EMAIL_ALIASES: Map<string, string> | null = null;
+function emailAliases(): Map<string, string> {
+  if (EMAIL_ALIASES) return EMAIL_ALIASES;
+  EMAIL_ALIASES = new Map();
+  const p = path.join(process.cwd(), "data", "email_aliases.json");
+  if (fs.existsSync(p)) {
+    try {
+      const data = JSON.parse(fs.readFileSync(p, "utf-8")) as Record<string, string>;
+      for (const [k, v] of Object.entries(data)) {
+        if (!k.startsWith("_") && v) EMAIL_ALIASES.set(k.trim().toLowerCase(), v.trim().toLowerCase());
+      }
+    } catch { /* ignore */ }
+  }
+  return EMAIL_ALIASES;
+}
+
 export function normEmail(raw: unknown): string | null {
   if (!raw) return null;
   let e = String(raw).trim().toLowerCase();
   if (!e.includes("@")) return null;
   const m = DOMAIN_RE.exec(e);
   if (m) e = e.slice(0, e.indexOf("@")) + "@" + m[1];
-  return e;
+  return emailAliases().get(e) ?? e;
 }
 
 /** 过滤占位名字：'___'、'—'、'-' 等纯符号串视为无名字；剥离名字首尾的装饰符号。 */
@@ -52,6 +73,17 @@ export const IDENTITY_SYSTEM = "EdFutures";
 export const contentSystems = (st: { systems: Set<string> }) =>
   [...st.systems].filter((s) => s !== IDENTITY_SYSTEM);
 
+/**
+ * 有事件的系统集合——徽章/筛选/系统数的统一口径（2026-11-30 起）：
+ * 只认产出、不认账号。UWR 等系统开课前批量预建账号（从未使用），
+ * 若按账号标徽章会误导成"参加过"。账号在但无产出的系统仅在画像卡
+ * 「账号在册（无产出）」一行展示。
+ */
+export const eventSystemsOf = (st: { events: Event[] }) =>
+  new Set(st.events.map((e) => e.system));
+export const contentEventSystems = (st: { events: Event[] }) =>
+  [...eventSystemsOf(st)].filter((s) => s !== IDENTITY_SYSTEM);
+
 function ro(rel: string): Database.Database | null {
   const p = path.join(ROOT, rel);
   if (!fs.existsSync(p)) return null;
@@ -64,6 +96,8 @@ export interface Event {
   kind: string;
   title: string;
   detail: string;
+  /** 可选：关联文件的查看地址（如 FutureCity 作品，经 /api/fcfile 提供预览/下载） */
+  href?: string;
 }
 
 export interface Metrics {
@@ -142,6 +176,15 @@ export function loadAll(): Map<string, Student> {
   // 如后续他们的数据经 learning_evidence 同步进来，会重新出现在此）。
   for (const [email, st] of students) {
     if (contentSystems(st).length === 0) students.delete(email);
+  }
+
+  // 过滤「只有账号、没有产出」的用户：在任何内容系统都没有事件——包括
+  // 从未登录的（UWR 25 人无操作日志）、只登录/改密码没干活的、以及
+  // LeadershipLab 这类只有账号没有量表提交的。登录等操作日志只计入指标、
+  // 不算产出。这类人对 360 画像没有信息量，不参与展示与统计
+  // （2026-11-30 起过滤，共 102 人；他们在源系统产生第一条事件后会自动回归）。
+  for (const [email, st] of students) {
+    if (st.events.length === 0) students.delete(email);
   }
 
   for (const st of students.values()) {
@@ -304,6 +347,8 @@ function aientrepreneur(students: Map<string, Student>, get: Getter) {
   const db = ro("AiEntrepreneur/data/entrepreneurship.sqlite");
   if (!db) return;
   const ids = new Map<string, string>();
+  const journalKeys = new Set<string>(); // `${email}|${session_key}`，供 outbox 去重
+  const reportKeys = new Set<string>(); // `${email}#${number}`，供 outbox 去重
   for (const r of all(db,
     "SELECT id, email, name_en, name_zh, school_name FROM users WHERE type='student'")) {
     const e = normEmail(r.email);
@@ -315,6 +360,7 @@ function aientrepreneur(students: Map<string, Student>, get: Getter) {
   for (const r of all(db, "SELECT user_id, session_key, body, updated_at FROM journals")) {
     const e = ids.get(String(r.user_id));
     if (!e) continue;
+    journalKeys.add(`${e}|${r.session_key}`);
     const st = students.get(e)!;
     const body = String(r.body ?? "");
     st.events.push({ ts: String(r.updated_at ?? ""), system: "AiEntrepreneur",
@@ -331,6 +377,7 @@ function aientrepreneur(students: Map<string, Student>, get: Getter) {
     "SELECT submitted_by, number, quality_band, feedback, submitted_at FROM reports")) {
     const e = ids.get(String(r.submitted_by));
     if (!e) continue;
+    reportKeys.add(`${e}#${r.number}`);
     const st = students.get(e)!;
     st.events.push({ ts: String(r.submitted_at ?? ""), system: "AiEntrepreneur",
       kind: "公司日报",
@@ -363,6 +410,43 @@ function aientrepreneur(students: Map<string, Student>, get: Getter) {
   for (const r of all(db, "SELECT user_id FROM attendance")) {
     const e = ids.get(String(r.user_id));
     if (e) students.get(e)!.metrics.activity += 1;
+  }
+  // evidence_outbox（418 条）：公司创建向导（画布/名称/角色/Logo/调研/营销等）的
+  // 原始载体，主表只有其子集——不读它会漏掉大量学生内容（2026-11-30 发现）。
+  // 与主表去重：shoutout=shoutouts 表、present=attendance（仅指标）、
+  // report-N=reports 表、session 前缀=journals 日报，跳过；其余转为事件。
+  const OUTBOX_KIND_ZH: Record<string, string> = {
+    journal: "记录", design: "设计", plan: "计划", artifact: "作品文件",
+    presentation: "展示", reflection: "反思", observation: "观察记录",
+  };
+  for (const r of all(db,
+    "SELECT external_id, email, kind, title, body, occurred_on FROM evidence_outbox")) {
+    const rawSlug = String(r.email ?? "").trim().toLowerCase().replace(/[@.]/g, "-");
+    const e = normEmail(r.email);
+    if (!e) continue;
+    const st = students.get(e);
+    if (!st || !st.systems.has("AiEntrepreneur")) continue; // 只归属本系统注册学生
+    if (r.kind === "shoutout") continue;
+    const xid = String(r.external_id ?? "");
+    if (xid.startsWith("entre2026-present-")) continue;
+    const mid = xid.startsWith("entre2026-") && xid.endsWith("-" + rawSlug)
+      ? xid.slice("entre2026-".length, xid.length - rawSlug.length - 1)
+      : "";
+    if (/^report-\d+$/.test(mid) && reportKeys.has(`${e}#${mid.slice(7)}`)) continue;
+    if (journalKeys.has(`${e}|${mid}`)) continue;
+    const zh = OUTBOX_KIND_ZH[String(r.kind)] ?? String(r.kind);
+    const body = String(r.body ?? "");
+    st.events.push({
+      ts: String(r.occurred_on ?? ""), system: "AiEntrepreneur", kind: zh,
+      title: r.title ? `${zh} · ${r.title}` : zh,
+      detail: body.slice(0, 400),
+    });
+    if (r.kind === "artifact") {
+      st.metrics.completion += 1;
+    } else {
+      st.metrics.writing_pieces += 1;
+      st.metrics.writing_chars += body.length;
+    }
   }
   db.close();
 }
@@ -651,18 +735,81 @@ function qujing(students: Map<string, Student>, get: Getter) {
 }
 
 // -------------------------------------------------------------- FutureCity
+/**
+ * 学生作品文件（public/files/teams/team-N/...）：
+ * - 路径中含成员姓名文件夹的（如 ideas/YCIS Y5 HOMEWORK/Alex Wei/...）→ 个人作业，只归属该生
+ * - 其余团队文件 → 全队成员各记一条团队事件
+ * - 事件时间取文件 mtime（依赖收集脚本/拷贝时保留时间戳：tar 保留、cp 要加 -p）
+ * - 城市论文 .docx 提取正文计入写作轴（unzip -p 解 word/document.xml，无额外依赖）
+ * - team-1/team-2 在 class.json 中无成员，文件无法归属，跳过
+ */
+const FC_CATEGORIES: Record<string, string> = {
+  "deliverables/city-essay": "城市论文",
+  "deliverables/models": "模型设计",
+  "deliverables/presentation": "展示文稿",
+  "deliverables/project-plan": "项目计划",
+  ideas: "想法素材",
+  badge: "队徽设计",
+};
+
+function docxText(file: string): string {
+  try {
+    const xml = execFileSync("unzip", ["-p", file, "word/document.xml"], {
+      maxBuffer: 32 * 1024 * 1024,
+    }).toString("utf-8");
+    return xml.replace(/<[^>]+>/g, "");
+  } catch {
+    return "";
+  }
+}
+
+function walkFiles(dir: string): string[] {
+  const out: string[] = [];
+  for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
+    if (ent.name.startsWith(".") || ent.name === ".gitkeep") continue;
+    const p = path.join(dir, ent.name);
+    if (ent.isDirectory()) out.push(...walkFiles(p));
+    else if (ent.isFile()) out.push(p);
+  }
+  return out;
+}
+
+/**
+ * 姓名归一化（用于个人作业文件夹匹配）：转小写、去括号注记、按词排序——
+ * 解决 class.json 姓前名后（"CHUNG Ethan"）与文件夹名前姓后（"Ethan Chung"）的差异。
+ * NAME_TOKEN_ALIASES 处理个别拼写差异（如名单 "Jali" vs 文件夹 "Jiali"）。
+ */
+const NAME_TOKEN_ALIASES: Record<string, string> = {
+  "jiali qi": "jali qi", // team-5：名单 QI Jali（Emma）↔ 作业文件夹 Qi Jiali
+};
+function nameKey(raw: string): string {
+  const key = raw
+    .toLowerCase()
+    .replace(/（[^）]*）|\([^)]*\)/g, "")
+    .split(/[\s,]+/)
+    .filter(Boolean)
+    .sort()
+    .join(" ");
+  return NAME_TOKEN_ALIASES[key] ?? key;
+}
+
 function futurecity(students: Map<string, Student>, get: Getter) {
   const base = path.join(ROOT, "Future-city/data");
   const cls = path.join(base, "class.json");
   if (!fs.existsSync(cls)) return;
   const data = JSON.parse(fs.readFileSync(cls, "utf-8"));
+  const teamMembers = new Map<string, { email: string; name: string }[]>();
   for (const team of data.teams ?? []) {
+    const members: { email: string; name: string }[] = [];
     for (const m of team.members ?? []) {
       const e = normEmail(typeof m === "object" ? m.email : m);
-      if (!e) continue;
+      // 别名归并后同一学生可能出现两次（如错拼邮箱+正确邮箱），去重防止事件双计
+      if (!e || members.some((x) => x.email === e)) continue;
       const st = get(e, "FutureCity", typeof m === "object" ? m.name : null);
       st.raw["未来城市小队"] = String(team.name || team.id);
+      members.push({ email: e, name: String(typeof m === "object" ? m.name ?? "" : "") });
     }
+    teamMembers.set(String(team.id), members);
   }
   const act = path.join(base, "activity.json");
   if (fs.existsSync(act)) {
@@ -674,6 +821,55 @@ function futurecity(students: Map<string, Student>, get: Getter) {
     for (const ev of events) {
       const e = normEmail(ev.email ?? ev.user);
       if (e && students.has(e)) students.get(e)!.metrics.activity += 1;
+    }
+  }
+  // 作品文件
+  const teamsDir = path.join(ROOT, "Future-city/public/files/teams");
+  if (!fs.existsSync(teamsDir)) return;
+  for (const teamId of fs.readdirSync(teamsDir)) {
+    const members = teamMembers.get(teamId);
+    if (!members?.length) continue; // 无成员的队伍无法归属
+    const teamName =
+      String((data.teams ?? []).find((t: { id?: string }) => t.id === teamId)?.name || teamId);
+    // 姓名 → 邮箱（词序无关）；同名冲突时置 null 防误归属
+    const byName = new Map<string, string | null>();
+    for (const m of members) {
+      const k = nameKey(m.name);
+      byName.set(k, byName.has(k) && byName.get(k) !== m.email ? null : m.email);
+    }
+    for (const file of walkFiles(path.join(teamsDir, teamId))) {
+      const rel = path.relative(path.join(teamsDir, teamId), file);
+      const segs = rel.split(path.sep);
+      const fname = segs[segs.length - 1];
+      const cat = FC_CATEGORIES[segs.slice(0, 2).join("/")] ?? FC_CATEGORIES[segs[0]] ?? "作品";
+      // 个人归属：路径段与成员姓名匹配（词序无关，如 homework 的学生文件夹）
+      const owner = segs.slice(0, -1).map((s) => byName.get(nameKey(s))).find(Boolean);
+      const ts = fs.statSync(file).mtime.toISOString().slice(0, 10);
+      const isEssayDocx = cat === "城市论文" && fname.toLowerCase().endsWith(".docx");
+      const targets = owner ? [owner] : members.map((m) => m.email);
+      const href = "/api/fcfile/" + [teamId, ...segs].map(encodeURIComponent).join("/");
+      for (const e of targets) {
+        const st = students.get(e);
+        if (!st) continue;
+        st.events.push({
+          ts, system: "FutureCity",
+          kind: owner ? "作业" : "团队作品",
+          title: (owner ? "个人作业" : cat) + ` · ${fname}`,
+          detail: `团队 ${teamName}${owner ? " · 个人提交" : " · 团队产出"}`,
+          href,
+        });
+        if (isEssayDocx) {
+          const text = docxText(file);
+          st.metrics.writing_pieces += 1;
+          st.metrics.writing_chars += text.length;
+          st.metrics.completion += 1;
+        } else if (owner || cat.startsWith("城市论文") || cat.startsWith("模型") ||
+                   cat.startsWith("展示") || cat.startsWith("项目计划")) {
+          st.metrics.completion += 1; // 个人作业与正式交付物
+        } else {
+          st.metrics.iteration += 1; // 想法素材/队徽：迭代过程产物
+        }
+      }
     }
   }
 }

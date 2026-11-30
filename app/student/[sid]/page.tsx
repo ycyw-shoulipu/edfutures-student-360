@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getData } from "@/lib/cache";
 import { radarFor } from "@/lib/metrics";
-import { SYSTEMS, contentSystems } from "@/lib/sources";
+import { SYSTEMS, contentSystems, contentEventSystems } from "@/lib/sources";
 import { Radar } from "@/components/Radar";
 import { SystemBadges } from "@/components/SystemBadges";
 
@@ -33,13 +33,15 @@ export default async function StudentPage({
   // 图例只列时间轴里真实出现的事件来源（名册身份 EdFutures 若无事件则不出现；
   // 将来若有未覆盖源头的 learning_evidence 进来，它会自动出现）
   const eventSystems = new Set(st.events.map((ev) => ev.system));
+  // 账号在册但零产出的内容系统（如 UWR 批量预建从未使用的账号）
+  const accountOnly = contentSystems(st).filter((s) => !eventSystems.has(s));
 
   return (
     <>
       <p><Link href="/" className="sub">← 返回学生列表</Link></p>
       <h1>{st.name}</h1>
       <p className="sub">{st.email}</p>
-      <div><SystemBadges systems={st.systems} /></div>
+      <div><SystemBadges systems={eventSystems} /></div>
       <div className="grid2" style={{ marginTop: 20 }}>
         <div className="panel">
           <h2 style={{ marginTop: 0 }}>能力维度（ cohort 分位 0–100 ）</h2>
@@ -61,7 +63,13 @@ export default async function StudentPage({
             <h2 style={{ marginTop: 0 }}>画像卡</h2>
             <div className="kv"><b>学校</b>{st.school || "—"}</div>
             <div className="kv"><b>中央在册</b>{st.systems.has("EdFutures") ? "是" : "否"}</div>
-            <div className="kv"><b>内容系统</b>{contentSystems(st).length} 个</div>
+            <div className="kv"><b>内容系统</b>{contentEventSystems(st).length} 个</div>
+            {accountOnly.length > 0 && (
+              <div className="kv">
+                <b>账号在册（无产出）</b>
+                {accountOnly.map((s) => SYSTEMS[s]?.label ?? s).join("、")}
+              </div>
+            )}
             <div className="kv"><b>事件总数</b>{st.events.length}</div>
             {Object.entries(st.raw).map(([k, v]) => (
               <div className="kv" key={k}><b>{k}</b>{v}</div>
@@ -91,7 +99,26 @@ export default async function StudentPage({
                     return (
                       <div className="tl-ev" key={i} style={{ "--dot": color } as React.CSSProperties}>
                         <span className="t">{(ev.ts || "").slice(5, 10)}</span>
-                        <b>{ev.title}</b>{" "}
+                        <b>
+                          {ev.href ? (
+                            // 链接只挂在文件名上（标题最后一个 " · " 之后），前缀保持纯文本
+                            (() => {
+                              const i = ev.title.lastIndexOf(" · ");
+                              const head = i >= 0 ? ev.title.slice(0, i + 3) : "";
+                              const fname = i >= 0 ? ev.title.slice(i + 3) : ev.title;
+                              return (
+                                <>
+                                  {head}
+                                  <a href={ev.href} target="_blank" rel="noreferrer" title="点击查看/下载">
+                                    {fname}
+                                  </a>
+                                </>
+                              );
+                            })()
+                          ) : (
+                            ev.title
+                          )}
+                        </b>{" "}
                         <span className="badge" style={{ background: color }}>
                           {SYSTEMS[ev.system]?.label ?? ev.system}
                         </span>

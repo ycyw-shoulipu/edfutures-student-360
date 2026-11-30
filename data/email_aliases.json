@@ -1,0 +1,6 @@
+{
+  "_comment": "邮箱别名归并：左边是各系统里出现的旧/错邮箱，右边是规范邮箱（以集团档案为准）。normEmail 归一化后应用，单向一跳。发现新的同人不同邮箱时在此追加。2026-11-30 首批。",
+  "130532274@hksrudent.ycis.com": "130532274@hkstudent.ycis.com",
+  "mia.engelmann@ycis.com": "mia.engelmann2029@ycis.com",
+  "mia.engelmann@mycorvey.de": "mia.engelmann2029@ycis.com"
+}

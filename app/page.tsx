@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { getData } from "@/lib/cache";
-import { SYSTEMS, contentSystems } from "@/lib/sources";
+import { SYSTEMS, contentEventSystems, eventSystemsOf } from "@/lib/sources";
 import { SystemBadges } from "@/components/SystemBadges";
 
 export const dynamic = "force-dynamic";
@@ -14,21 +14,21 @@ export default async function IndexPage({
   const { students } = getData();
 
   const total = students.size;
-  const multi = [...students.values()].filter((s) => contentSystems(s).length >= 2).length;
+  const multi = [...students.values()].filter((s) => contentEventSystems(s).length >= 2).length;
   const totalEvents = [...students.values()].reduce((n, s) => n + s.events.length, 0);
   const perSystem = Object.fromEntries(
     Object.keys(SYSTEMS).map((s) => [
-      s, [...students.values()].filter((st) => st.systems.has(s)).length,
+      s, [...students.values()].filter((st) => eventSystemsOf(st).has(s)).length,
     ]),
   );
 
   const query = (q ?? "").toLowerCase();
   const rows = [...students.values()]
     .sort((a, b) =>
-      b.events.length - a.events.length ||        // 数据丰富度（事件数）优先
-      contentSystems(b).length - contentSystems(a).length ||
-      a.name.localeCompare(b.name))               // 最后按姓名
-    .filter((st) => !sys || st.systems.has(sys))
+      b.events.length - a.events.length ||           // 数据丰富度（事件数）优先
+      contentEventSystems(b).length - contentEventSystems(a).length ||
+      a.name.localeCompare(b.name))                  // 最后按姓名
+    .filter((st) => !sys || eventSystemsOf(st).has(sys))
     .filter((st) => !query || (st.name + st.email).toLowerCase().includes(query));
 
   // 按学校分组（基于当前筛选后的 rows）
@@ -105,8 +105,8 @@ export default async function IndexPage({
                 )}
               </td>
               <td className="sub">{st.school || st.email.split("@")[1]}</td>
-              <td>{contentSystems(st).length || "—"}</td>
-              <td><SystemBadges systems={st.systems} /></td>
+              <td>{contentEventSystems(st).length || "—"}</td>
+              <td><SystemBadges systems={eventSystemsOf(st)} /></td>
               <td className="sub">{st.events.length}</td>
             </tr>
           ))}

@@ -19,11 +19,11 @@ export const AXES: AxisDef[] = [
 ];
 
 export const AXIS_SOURCES: Record<string, string> = {
-  writing: "反思/日志/档案写作的篇数与字数（OceaniaOne、FilmProd、AiEntrepreneur、UWR、EdFutures）",
-  iteration: "任务重试、测验重考、日报评级迭代、项目重交（UWR、AiEntrepreneur、OceaniaOne）",
+  writing: "反思/日志/档案写作、城市论文的篇数与字数（OceaniaOne、FilmProd、AiEntrepreneur、UWR、FutureCity）",
+  iteration: "任务重试、测验重考、日报评级迭代、项目重交、想法素材迭代（UWR、AiEntrepreneur、OceaniaOne、FutureCity）",
   collab: "同伴互评与 shout-out 的发出与收到（OceaniaOne、FilmProd、AiEntrepreneur）",
-  completion: "任务完成、项目提交、日报与作品上传、量表完成、科考单元（各系统）",
-  ai: "AI 教练对话等 AI 工具交互（AiEntrepreneur；LeadershipLab 数据未上生产）",
+  completion: "任务完成、项目提交、日报与作品上传、量表完成、科考单元、团队交付物（各系统）",
+  ai: "AI 教练对话等 AI 工具交互（目前仅 AiEntrepreneur 一个来源）",
   activity: "登录、行为日志、考勤、积分流水（各系统）",
 };
 

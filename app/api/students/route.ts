@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getData } from "@/lib/cache";
+import { eventSystemsOf } from "@/lib/sources";
 
 export const dynamic = "force-dynamic";
 
@@ -10,12 +11,12 @@ export async function GET(request: Request) {
   const { students } = getData();
 
   const rows = [...students.values()]
-    .filter((st) => !system || st.systems.has(system))
+    .filter((st) => !system || eventSystemsOf(st).has(system))
     .map((st) => ({
       sid: st.sid,
       name: st.name,
       school: st.school,
-      systems: [...st.systems],
+      systems: [...eventSystemsOf(st)], // 口径与页面一致：只列有事件的系统
       events: st.events.length,
     }));
 
