@@ -43,13 +43,31 @@ export function proxy(request: NextRequest) {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   }
 
-  const login = new URL("/login", request.url);
-  // 记住原本要去的页面，登录后跳回去
+  const login = request.nextUrl.clone(); // clone 保留 basePath（/student360），new URL("/login", url) 会丢掉它
+  login.pathname = "/login";
+  login.search = "";
+  // 生产部署在 https 下、且经 nginx 反代。但 next start 带 -H 参数启动时，
+  // Next 会用绑定地址（localhost:端口）而不是 Host 头构造 URL（已实测，见
+  // next-server.js attachRequestMeta：fetchHostname 分支优先于 trustHostHeader），
+  // X-Forwarded-Proto 网关也未必透传。两者叠加会让跳登录的 Location 变成
+  // http://localhost:5000/... → 公网根本打不开。所以生产模式显式用
+  // 转发头里的真实 host + https 钉死；本地 dev 不受影响。
+  if (process.env.NODE_ENV === "production") {
+    login.protocol = "https:";
+    const host = request.headers.get("x-forwarded-host") ?? request.headers.get("host");
+    if (host) {
+      login.host = host;
+      login.port = ""; // 清掉绑定端口（host setter 不会自动清）
+    }
+  }
+  // 记住原本要去的页面，登录后跳回去（pathname 不含 basePath，server action 的 redirect 会自动补上）
   login.searchParams.set("next", request.nextUrl.pathname + request.nextUrl.search);
   return NextResponse.redirect(login);
 }
 
 export const config = {
-  // 排除静态资源与图标，否则 CSS/JS 会被拦、页面裸奔
-  matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"],
+  // 排除静态资源与图标，否则 CSS/JS 会被拦、页面裸奔。
+  // 设了 basePath 后 matcher 会自动带上前缀，"/" 即站点根（/student360）；
+  // 第二条匹配其下的所有路径。少了 "/" 的话，裸根路径会绕过闸门直接放行（已实测）。
+  matcher: ["/", "/((?!_next/static|_next/image|favicon.ico).*)"],
 };

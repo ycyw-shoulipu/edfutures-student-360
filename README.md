@@ -45,3 +45,19 @@ S360_ACCESS_KEY=<长随机串> npm run start   # 或 npm run dev
   2. 必须 HTTPS（cookie 在生产模式带 `Secure`，纯 HTTP 下种不上）
   3. 最好在 nginx 层再加 IP 白名单——共享口令无法区分访问者、可被转发
 - 页面已带 `noindex, nofollow`，防搜索引擎收录
+
+## 子路径部署（2026-11-30）
+
+站点部署在 `https://edfutures.ycyw.com/student360`，`next.config.ts` 里
+`basePath: "/student360"`（常量在 `lib/site.ts`，裸 `<a href>` 如附件链接要手动拼）。
+注意本地 `npm run dev` 同样带前缀：http://127.0.0.1:8360/student360 。
+
+pm2 用 `ecosystem.config.js` 启动；nginx 反代**原样透传路径**（Next 自己处理前缀）：
+
+```nginx
+location /student360/ {
+  proxy_pass http://127.0.0.1:5000;   # 不要带尾斜杠路径改写
+  proxy_set_header Host $host;
+  proxy_set_header X-Forwarded-Proto $scheme;
+}
+```

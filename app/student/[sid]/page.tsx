@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { getData } from "@/lib/cache";
 import { radarFor } from "@/lib/metrics";
 import { SYSTEMS, contentSystems, contentEventSystems } from "@/lib/sources";
+import { BASE_PATH } from "@/lib/site";
 import { Radar } from "@/components/Radar";
 import { SystemBadges } from "@/components/SystemBadges";
 
@@ -110,7 +111,7 @@ export default async function StudentPage({
                               return (
                                 <>
                                   {head}
-                                  <a href={ev.href} target="_blank" rel="noreferrer" title="点击查看/下载">
+                                  <a href={`${BASE_PATH}${ev.href}`} target="_blank" rel="noreferrer" title="点击查看/下载">
                                     {fname}
                                   </a>
                                 </>
