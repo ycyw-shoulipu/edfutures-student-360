@@ -4,6 +4,8 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: "Student 360",
   description: "跨系统学生全景画像原型（本地）",
+  // 含学生数据，公网部署时禁止搜索引擎收录（2026-11-30）
+  robots: { index: false, follow: false },
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
@@ -11,10 +13,6 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="zh-CN">
       <body>
         <div className="wrap">
-          <div className="banner">
-            原型 · 数据截至 2026-11-27 · 仅供内部评估 ·
-            能力维度为行为数据推导的相对分位，非正式评分
-          </div>
           {children}
         </div>
       </body>

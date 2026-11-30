@@ -48,7 +48,8 @@ export default async function StudentPage({
           <Radar axes={axes} />
           {axes.map((a) => (
             <div className="kv" key={a.key}>
-              <b>{a.label}</b>{a.value} / 100
+              <b>{a.label}</b>
+              {a.value > 0 ? `超过 ${a.value}% 同伴` : "0（无产出）"}
               <span className="sub">（原始量 {a.raw}）</span>
             </div>
           ))}

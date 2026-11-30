@@ -27,3 +27,21 @@ npm run dev   # http://127.0.0.1:8360
 - 数据源为 `../` 下各项目的 `data/` 目录，全部以 `readonly: true` 打开，绝不写入
 - join key = `lower(email)`；只统计学生角色；能力雷达为行为推导的相对分位，非正式评分
 - 仅绑 127.0.0.1，学生数据不出本机，**不要**部署公网
+
+## 公网部署（2026-11-30 加）
+
+数据里是学生个人信息，公网部署必须设访问口令：
+
+```bash
+S360_ACCESS_KEY=<长随机串> npm run start   # 或 npm run dev
+```
+
+- 设了 `S360_ACCESS_KEY` 后，所有页面跳 `/login` 输口令、API 返回 401，
+  输对后种 30 天 HttpOnly cookie（实现：`proxy.ts` + `app/login/page.tsx`，
+  proxy.ts 是 Next 16 对 middleware.ts 的新命名）
+- **不设**该环境变量则完全无闸，本机开发行为不变
+- 口令只是"防随手打开"的最低门槛，公网部署还务必：
+  1. 用长随机口令（如 `openssl rand -hex 24`），不要用人能猜到的词
+  2. 必须 HTTPS（cookie 在生产模式带 `Secure`，纯 HTTP 下种不上）
+  3. 最好在 nginx 层再加 IP 白名单——共享口令无法区分访问者、可被转发
+- 页面已带 `noindex, nofollow`，防搜索引擎收录
