@@ -496,12 +496,14 @@ function filmprod(students: Map<string, Student>, get: Getter) {
     if (about) students.get(about)!.metrics.collab_received += 1;
   }
   for (const r of all(db,
-    "SELECT user_id, kind, original_name, caption, created_at FROM attachments")) {
+    "SELECT user_id, kind, original_name, stored_name, caption, created_at FROM attachments")) {
     const e = ids.get(r.user_id as number);
     if (!e) continue;
     const st = students.get(e)!;
     st.events.push({ ts: String(r.created_at ?? ""), system: "FilmProd", kind: "作品",
-      title: `上传 ${r.kind}: ${r.original_name}`, detail: String(r.caption ?? "").slice(0, 200) });
+      title: `上传 ${r.kind}: ${r.original_name}`,
+      detail: String(r.caption ?? "").slice(0, 200),
+      href: `/api/fpfile/${encodeURIComponent(String(r.stored_name))}` });
     st.metrics.completion += 1;
   }
   db.close();
@@ -628,13 +630,25 @@ function oceaniaone(students: Map<string, Student>, get: Getter) {
     if (about) students.get(about)!.metrics.collab_received += 1;
   }
   for (const r of all(db,
-    "SELECT user_id, project_key, resubmission_count, created_at FROM project_submissions")) {
+    "SELECT id, user_id, project_key, resubmission_count, document_files, created_at FROM project_submissions")) {
     const e = ids.get(r.user_id as number);
     if (!e) continue;
     const st = students.get(e)!;
     const resub = Number(r.resubmission_count ?? 0);
+    // document_files：JSON 数组，文件以 base64 dataUrl 内嵌在库里（无磁盘文件），
+    // 经 /api/oofile/<提交id>/<序号> 解码提供下载
+    let href: string | undefined;
+    let fname = "";
+    try {
+      const files = r.document_files ? JSON.parse(String(r.document_files)) : [];
+      if (Array.isArray(files) && files.length) {
+        href = `/api/oofile/${r.id}/0`;
+        fname = String(files[0]?.name ?? "附件");
+      }
+    } catch { /* ignore */ }
     st.events.push({ ts: String(r.created_at ?? ""), system: "OceaniaOne", kind: "项目",
-      title: `项目提交 · ${r.project_key}` + (resub ? `（第 ${resub + 1} 次）` : ""), detail: "" });
+      title: `项目提交 · ${r.project_key}` + (resub ? `（第 ${resub + 1} 次）` : "") + (fname ? ` · ${fname}` : ""),
+      detail: "", href });
     st.metrics.completion += 1;
     st.metrics.iteration += resub;
   }

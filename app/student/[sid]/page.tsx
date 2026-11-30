@@ -101,11 +101,11 @@ export default async function StudentPage({
                         <span className="t">{(ev.ts || "").slice(5, 10)}</span>
                         <b>
                           {ev.href ? (
-                            // 链接只挂在文件名上（标题最后一个 " · " 之后），前缀保持纯文本
+                            // 链接只挂在文件名上（最后一个 " · " 或 ": " 之后），前缀保持纯文本
                             (() => {
-                              const i = ev.title.lastIndexOf(" · ");
-                              const head = i >= 0 ? ev.title.slice(0, i + 3) : "";
-                              const fname = i >= 0 ? ev.title.slice(i + 3) : ev.title;
+                              const m = /^(.*(?: · |: ))(.+)$/.exec(ev.title);
+                              const head = m?.[1] ?? "";
+                              const fname = m?.[2] ?? ev.title;
                               return (
                                 <>
                                   {head}
