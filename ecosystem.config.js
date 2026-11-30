@@ -17,7 +17,7 @@ module.exports = {
       // 直接调 next 二进制而不是 npm 包一层：pm2 能正确传递停止信号，
       // 日志里进程树也干净
       script: "node_modules/next/dist/bin/next",
-      args: "start -H 127.0.0.1 -p 8360",
+      args: "start -H 0.0.0.0 -p 5000",
       // sources.ts 用 process.cwd()/../ 找各源项目的数据目录，
       // cwd 必须固定在 student-360/，不能随 pm2 启动位置漂移
       cwd: __dirname,
