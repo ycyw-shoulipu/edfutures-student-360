@@ -1,0 +1,110 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { getData } from "@/lib/cache";
+import { radarFor } from "@/lib/metrics";
+import { SYSTEMS, contentSystems } from "@/lib/sources";
+import { Radar } from "@/components/Radar";
+import { SystemBadges } from "@/components/SystemBadges";
+
+export const dynamic = "force-dynamic";
+
+export default async function StudentPage({
+  params,
+}: {
+  params: Promise<{ sid: string }>;
+}) {
+  const { sid } = await params;
+  const { bySid, axisScores } = getData();
+  const st = bySid.get(sid);
+  if (!st) notFound();
+
+  const axes = radarFor(st, axisScores);
+
+  // 时间轴按月分组（倒序）
+  const byMonth = new Map<string, typeof st.events>();
+  for (const ev of st.events) {
+    const month = (ev.ts || "").slice(0, 7) || "日期未知";
+    const list = byMonth.get(month) ?? [];
+    list.push(ev);
+    byMonth.set(month, list);
+  }
+  const months = [...byMonth.keys()].sort().reverse();
+
+  // 图例只列时间轴里真实出现的事件来源（名册身份 EdFutures 若无事件则不出现；
+  // 将来若有未覆盖源头的 learning_evidence 进来，它会自动出现）
+  const eventSystems = new Set(st.events.map((ev) => ev.system));
+
+  return (
+    <>
+      <p><Link href="/" className="sub">← 返回学生列表</Link></p>
+      <h1>{st.name}</h1>
+      <p className="sub">{st.email}</p>
+      <div><SystemBadges systems={st.systems} /></div>
+      <div className="grid2" style={{ marginTop: 20 }}>
+        <div className="panel">
+          <h2 style={{ marginTop: 0 }}>能力维度（ cohort 分位 0–100 ）</h2>
+          <Radar axes={axes} />
+          {axes.map((a) => (
+            <div className="kv" key={a.key}>
+              <b>{a.label}</b>{a.value} / 100
+              <span className="sub">（原始量 {a.raw}）</span>
+            </div>
+          ))}
+          <div className="radar-note">
+            {axes.map((a) => (
+              <div key={a.key}>· <b>{a.label}</b>：{a.source}</div>
+            ))}
+          </div>
+        </div>
+        <div>
+          <div className="panel">
+            <h2 style={{ marginTop: 0 }}>画像卡</h2>
+            <div className="kv"><b>学校</b>{st.school || "—"}</div>
+            <div className="kv"><b>中央在册</b>{st.systems.has("EdFutures") ? "是" : "否"}</div>
+            <div className="kv"><b>内容系统</b>{contentSystems(st).length} 个</div>
+            <div className="kv"><b>事件总数</b>{st.events.length}</div>
+            {Object.entries(st.raw).map(([k, v]) => (
+              <div className="kv" key={k}><b>{k}</b>{v}</div>
+            ))}
+            {st.roleFlags.size > 0 && (
+              <div className="kv"><b>注意</b>{[...st.roleFlags].sort().join("；")}</div>
+            )}
+          </div>
+          <div className="panel" style={{ marginTop: 16 }}>
+            <h2 style={{ marginTop: 0 }}>学习轨迹时间轴</h2>
+            <div className="legend">
+              {Object.entries(SYSTEMS)
+                .filter(([key]) => eventSystems.has(key))
+                .map(([key, meta]) => (
+                  <span key={key}>
+                    <i style={{ background: meta.color }}></i>{meta.label}
+                  </span>
+                ))}
+            </div>
+            <div className="tl">
+              {months.length === 0 && <p className="sub">无事件记录</p>}
+              {months.map((month) => (
+                <div key={month}>
+                  <div className="tl-month">{month}</div>
+                  {byMonth.get(month)!.map((ev, i) => {
+                    const color = SYSTEMS[ev.system]?.color ?? "#94a3b8";
+                    return (
+                      <div className="tl-ev" key={i} style={{ "--dot": color } as React.CSSProperties}>
+                        <span className="t">{(ev.ts || "").slice(5, 10)}</span>
+                        <b>{ev.title}</b>{" "}
+                        <span className="badge" style={{ background: color }}>
+                          {SYSTEMS[ev.system]?.label ?? ev.system}
+                        </span>
+                        {ev.detail && <div className="detail">{ev.detail}</div>}
+                      </div>
+                    );
+                  })}
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      </div>
+    </>
+  );
+}

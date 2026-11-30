@@ -1,0 +1,65 @@
+:root {
+  --ink: #1a2233; --muted: #64748b; --line: #e2e8f0; --bg: #f6f7f9;
+  --card: #ffffff; --accent: #2563eb;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink);
+  font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; }
+.wrap { max-width: 1280px; margin: 0 auto; padding: 24px 20px 64px; }
+.banner { background: #fef3c7; border: 1px solid #f59e0b33; color: #92400e;
+  border-radius: 10px; padding: 8px 14px; font-size: 13px; margin-bottom: 20px; }
+h1 { font-size: 24px; margin: 8px 0 4px; }
+h2 { font-size: 17px; margin: 28px 0 12px; }
+.sub { color: var(--muted); font-size: 14px; }
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px,1fr));
+  gap: 12px; margin: 20px 0; }
+.stat { background: var(--card); border: 1px solid var(--line); border-radius: 12px;
+  padding: 14px 16px; }
+.stat b { font-size: 26px; display: block; }
+.stat span { color: var(--muted); font-size: 12px; }
+.toolbar { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
+.chip { border: 1px solid var(--line); background: var(--card); border-radius: 999px;
+  padding: 5px 12px; font-size: 13px; cursor: pointer; text-decoration: none; color: var(--ink); }
+.chip.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+input.search { flex: 1; min-width: 180px; padding: 6px 12px; border: 1px solid var(--line);
+  border-radius: 999px; font-size: 14px; }
+table.list { width: 100%; border-collapse: collapse; background: var(--card);
+  border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+table.list th, table.list td { text-align: left; padding: 10px 14px; font-size: 14px;
+  border-bottom: 1px solid var(--line); }
+table.list th { background: #f1f5f9; font-size: 12px; color: var(--muted); font-weight: 600; }
+table.list tr:last-child td { border-bottom: none; }
+table.list a { color: var(--accent); text-decoration: none; font-weight: 500; }
+.badge { display: inline-block; border-radius: 6px; padding: 2px 8px; font-size: 11px;
+  color: #fff; margin: 1px 2px; }
+.grid2 { display: grid; grid-template-columns: 400px 1fr; gap: 24px; align-items: start; }
+@media (max-width: 800px) { .grid2 { grid-template-columns: 1fr; } }
+.panel { background: var(--card); border: 1px solid var(--line); border-radius: 12px;
+  padding: 18px; }
+.kv { font-size: 14px; margin: 6px 0; }
+.kv b { color: var(--muted); font-weight: 500; margin-right: 8px; }
+.tl { position: relative; margin: 8px 0 0 6px; padding-left: 18px;
+  border-left: 2px solid var(--line); }
+.tl-month { font-weight: 600; font-size: 13px; color: var(--muted); margin: 14px 0 6px -18px; }
+.tl-ev { position: relative; margin: 8px 0; font-size: 13px; }
+.tl-ev::before { content: ""; position: absolute; left: -23px; top: 4px; width: 8px;
+  height: 8px; border-radius: 50%; background: var(--dot, #94a3b8);
+  box-shadow: 0 0 0 2px var(--bg); }
+.tl-ev .t { color: var(--muted); font-size: 12px; margin-right: 6px; }
+.tl-ev .detail { color: var(--muted); font-size: 12px; margin-top: 2px;
+  white-space: pre-wrap; word-break: break-word; }
+.radar-note { font-size: 12px; color: var(--muted); margin-top: 10px; line-height: 1.7; }
+.legend { display: flex; flex-wrap: wrap; gap: 10px; margin: 12px 0; font-size: 12px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px;
+  margin-right: 4px; }
+/* 横向条形图（按学校分布）：单系列，单色相 */
+.bars { display: flex; flex-direction: column; gap: 6px; }
+.bar-row { display: grid; grid-template-columns: 180px 1fr 40px; align-items: center;
+  gap: 10px; font-size: 13px; }
+.bar-label { text-align: right; color: var(--ink); white-space: nowrap;
+  overflow: hidden; text-overflow: ellipsis; }
+.bar-track { background: #f1f5f9; border-radius: 4px; height: 14px; }
+.bar-fill { display: block; height: 100%; background: var(--accent);
+  border-radius: 0 4px 4px 0; /* 数据端 4px 圆角，基线端直角 */ }
+.bar-val { color: var(--muted); font-variant-numeric: tabular-nums; }
+@media (max-width: 640px) { .bar-row { grid-template-columns: 110px 1fr 34px; } }

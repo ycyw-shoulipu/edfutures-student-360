@@ -1,0 +1,14 @@
+{
+  "_comment": "人工查询补充的学校映射（邮箱 → 官方 school_code），优先级高于 user_extension_profiles.json。2026-11-27 首批 11 人。",
+  "200006073@hkstudent.ycis.com": "YCIS-HK",
+  "200151009@hkstudent.ycis.com": "YCIS-HK",
+  "aray.babzhan2025@ycis.com": "YCIS-BJ",
+  "nuraiym.amantay2025@ycis.com": "YCIS-BJ",
+  "ruoyi.wang2018@ywies.com": "YWIES-BJ",
+  "shiwen.tian2026@ywies.com": "YWIES-BJ",
+  "tianlin.cao2025@ycis.com": "YCIS-BJYZ",
+  "xiyuan.deng2023@ywies.com": "YWIES-BJ",
+  "yurun.xie2021@ywies.com": "YWIES-BJ",
+  "yuze.sun2021@ywies.com": "YWIES-BJ",
+  "yuze.xie2021@ywies.com": "YWIES-BJ"
+}
