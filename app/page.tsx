@@ -59,7 +59,7 @@ export default async function IndexPage({
         <div className="stat"><b>{totalEvents}</b><span>学习事件总数</span></div>
       </div>
       <form className="toolbar" method="get" action="/">
-        <Link className={`chip ${!sys ? "on" : ""}`} href="/">全部</Link>
+        <Link className={`chip ${!sys ? "on" : ""}`} href="/">全部项目</Link>
         {Object.entries(SYSTEMS)
           .filter(([key]) => key !== "EdFutures") // 中央是身份层，不作内容筛选
           .map(([key, meta]) => (

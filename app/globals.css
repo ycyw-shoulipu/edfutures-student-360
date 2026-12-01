@@ -51,6 +51,15 @@ table.list a { color: var(--accent); text-decoration: none; font-weight: 500; }
 .tl-ev .detail { color: var(--muted); font-size: 12px; margin-top: 2px;
   white-space: pre-wrap; word-break: break-word; }
 .radar-note { font-size: 12px; color: var(--muted); margin-top: 10px; line-height: 1.7; }
+/* 「这些维度是怎么来的」说明块（学生详情页雷达图下方） */
+details.explain { margin-top: 10px; border-top: 1px dashed var(--line); padding-top: 10px; }
+details.explain summary { font-size: 13px; color: var(--accent); cursor: pointer;
+  font-weight: 500; }
+details.explain summary:hover { text-decoration: underline; }
+.explain-item { margin: 12px 0 0; }
+.explain-item b { font-size: 13px; }
+.explain-item p { font-size: 13px; color: var(--ink); margin: 4px 0 0; line-height: 1.7; }
+.explain-item p.src { font-size: 12px; color: var(--muted); }
 .legend { display: flex; flex-wrap: wrap; gap: 10px; margin: 12px 0; font-size: 12px; }
 .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px;
   margin-right: 4px; }

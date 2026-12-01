@@ -495,13 +495,17 @@ function filmprod(students: Map<string, Student>, get: Getter) {
     const about = ids.get(r.about_user_id as number);
     if (about) students.get(about)!.metrics.collab_received += 1;
   }
+  // 附件类型值翻译为中文（库里目前只有 image，其余映射兜底，2026-12-01）
+  const FP_KIND_ZH: Record<string, string> = {
+    image: "图片", video: "视频", document: "文档", audio: "音频",
+  };
   for (const r of all(db,
     "SELECT user_id, kind, original_name, stored_name, caption, created_at FROM attachments")) {
     const e = ids.get(r.user_id as number);
     if (!e) continue;
     const st = students.get(e)!;
     st.events.push({ ts: String(r.created_at ?? ""), system: "FilmProd", kind: "作品",
-      title: `上传 ${r.kind}: ${r.original_name}`,
+      title: `上传${FP_KIND_ZH[String(r.kind)] ?? r.kind}: ${r.original_name}`,
       detail: String(r.caption ?? "").slice(0, 200),
       href: `/api/fpfile/${encodeURIComponent(String(r.stored_name))}` });
     st.metrics.completion += 1;
@@ -676,13 +680,15 @@ function leadershiplab(students: Map<string, Student>, get: Getter) {
     const st = get(e, "LeadershipLab", r.display_name);
     st.roleFlags.add("LeadershipLab 角色未验证"); // users 表无角色列
   }
+  // 量表名 Team Quest 是产品名保留原文，状态值翻译为中文（库中只有这两种，2026-12-01）
+  const LL_STATUS_ZH: Record<string, string> = { submitted: "已提交", in_progress: "进行中" };
   for (const r of all(db,
     "SELECT student_id, status, submitted_at FROM questionnaire_attempts")) {
     const e = ids.get(String(r.student_id));
     if (!e) continue;
     const st = students.get(e)!;
     st.events.push({ ts: String(r.submitted_at ?? ""), system: "LeadershipLab",
-      kind: "量表", title: `Team Quest 量表（${r.status}）`, detail: "" });
+      kind: "量表", title: `Team Quest 量表（${LL_STATUS_ZH[String(r.status)] ?? r.status}）`, detail: "" });
     st.metrics.completion += 1;
     st.metrics.activity += 1;
   }

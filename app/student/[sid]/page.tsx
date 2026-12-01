@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getData } from "@/lib/cache";
-import { radarFor } from "@/lib/metrics";
+import { radarFor, AXIS_EXPLAIN } from "@/lib/metrics";
 import { SYSTEMS, contentSystems, contentEventSystems } from "@/lib/sources";
 import { BASE_PATH } from "@/lib/site";
 import { Radar } from "@/components/Radar";
@@ -51,14 +51,34 @@ export default async function StudentPage({
             <div className="kv" key={a.key}>
               <b>{a.label}</b>
               {a.value > 0 ? `超过 ${a.value}% 同伴` : "0（无产出）"}
-              <span className="sub">（原始量 {a.raw}）</span>
             </div>
           ))}
           <div className="radar-note">
-            {axes.map((a) => (
-              <div key={a.key}>· <b>{a.label}</b>：{a.source}</div>
-            ))}
+            六个维度全部由学生在 EdFutures 各学习项目中留下的真实行为记录推导，
+            不是考试成绩，也不是老师打分。「超过 X% 同伴」是与同期 {bySid.size} 名学生的相对位置，
+            不是百分制分数。点开下方说明可看每个维度的具体含义。
           </div>
+          {/* 给不熟悉各项目系统的读者（校领导/老师等）的大白话说明，2026-12-01 */}
+          <details className="explain">
+            <summary>这些维度是怎么来的？</summary>
+            {axes.map((a) => (
+              <div className="explain-item" key={a.key}>
+                <b>{a.label}</b>
+                <p>{AXIS_EXPLAIN[a.key]}</p>
+                <p className="src">数据来源：{a.source} · 原始量 {a.raw}</p>
+              </div>
+            ))}
+            <div className="explain-item">
+              <b>分数怎么算</b>
+              <p>
+                每个维度先把行为计数换算成一个「原始量」（见上方各维度的数据来源行），
+                再和同期 {bySid.size} 名学生比较得到相对位置：「超过 95% 同伴」表示这一维度上
+                比 95% 的学生高。完全没有该类产出的学生显示为 0，不参与比较。
+                因此分数只在同一维度内可比较（张三的写作 vs 李四的写作），
+                不同维度之间（写作 95 vs 活跃 60）不代表强弱关系。
+              </p>
+            </div>
+          </details>
         </div>
         <div>
           <div className="panel">
