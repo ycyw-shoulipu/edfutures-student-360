@@ -12,14 +12,16 @@ import path from "node:path";
 const ROOT = path.resolve(process.cwd(), "..");
 
 // 8 个系统的固定分类色（已过 CVD/对比度校验，顺序不可换）
+// 项目中文名以 EdFutures 库 programmes 表的官方名称为准（2026-12-01 核对）；
+// 官方未给中文名的（OceaniaOne、AI创业营等）暂用译名
 export const SYSTEMS: Record<string, { color: string; label: string }> = {
   EdFutures: { color: "#2563eb", label: "中央平台" },
   OceaniaOne: { color: "#d97706", label: "澳洲研学" },
   AiEntrepreneur: { color: "#059669", label: "AI创业营" },
-  FilmProd: { color: "#dc2626", label: "电影制片" },
+  FilmProd: { color: "#dc2626", label: "电影艺术与视觉特效" },
   UWR: { color: "#0891b2", label: "水下机器人" },
   LeadershipLab: { color: "#7c3aed", label: "领导力实验室" },
-  qujing: { color: "#65a30d", label: "曲靖科考" },
+  qujing: { color: "#65a30d", label: "古生物研究考察" },
   FutureCity: { color: "#db2777", label: "未来城市" },
 };
 
